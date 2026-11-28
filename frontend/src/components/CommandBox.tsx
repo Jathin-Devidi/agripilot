@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import API_BASE from '../api';
 
 interface CommandBoxProps {
   token: string;
@@ -16,7 +17,7 @@ const CommandBox: React.FC<CommandBoxProps> = ({ token, onMissionCreated }) => {
     setLoading(true);
     setError(null);
     try {
-      const resp = await fetch('/api/missions', {
+      const resp = await fetch(`${API_BASE}/missions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -26,35 +27,51 @@ const CommandBox: React.FC<CommandBoxProps> = ({ token, onMissionCreated }) => {
       });
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
-        throw new Error(err.detail || 'Failed to create mission');
+        throw new Error((err as any).detail || 'Failed to create mission');
       }
       const data = await resp.json();
       onMissionCreated(data.id);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Unknown error');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="mb-4">
+    <div className="card-ui mb-6">
+      <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 600 }}>
+        {t('Enter mission command')}
+      </h3>
       <textarea
-        className="w-full p-2 border rounded mb-2"
+        style={{
+          width: '100%',
+          background: 'rgba(0,0,0,0.3)',
+          border: '1px solid var(--line)',
+          borderRadius: 10,
+          padding: '10px 14px',
+          color: 'var(--text)',
+          fontSize: 14,
+          fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
+          resize: 'vertical',
+          marginBottom: 12,
+        }}
         rows={3}
-        placeholder={t('Enter mission command')}
+        placeholder='e.g. "Survey the north field at 50 m and flag anything abnormal"'
         value={command}
         onChange={(e) => setCommand(e.target.value)}
         disabled={loading}
       />
       <button
-        className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
+        className="btn"
         onClick={submit}
         disabled={loading || !command.trim()}
       >
-        {loading ? t('Submitting...') : t('submit')}
+        {loading ? 'Planning mission…' : t('submit')}
       </button>
-      {error && <p className="text-red-600 mt-2">{error}</p>}
+      {error && (
+        <p style={{ color: '#ff6b6b', marginTop: 10, fontSize: 13 }}>⚠ {error}</p>
+      )}
     </div>
   );
 };

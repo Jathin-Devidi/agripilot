@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import API_BASE from '../api';
 
 interface Zone {
   cell_bounds: [number, number, number, number];
@@ -15,24 +17,19 @@ interface HeatmapProps {
 }
 
 const Heatmap: React.FC<HeatmapProps> = ({ missionId, token, approved, onSelectZone }) => {
-  const [zones, setZones] = useState<Zone[]>([]);
+  const [zones, setZones]     = useState<Zone[]>([]);
   const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<number>(0);
 
   useEffect(() => {
-    if (!approved) {
-      setZones([]);
-      return;
-    }
+    if (!approved) { setZones([]); return; }
     const fetchZones = async () => {
       setLoading(true);
       try {
-        const resp = await fetch(`/api/missions/${missionId}/zones`, {
+        const resp = await fetch(`${API_BASE}/missions/${missionId}/zones`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (resp.ok) {
-          const data = await resp.json();
-          setZones(data);
-        }
+        if (resp.ok) setZones(await resp.json());
       } finally {
         setLoading(false);
       }
@@ -41,28 +38,41 @@ const Heatmap: React.FC<HeatmapProps> = ({ missionId, token, approved, onSelectZ
   }, [missionId, token, approved]);
 
   if (!approved) return null;
-  if (loading) return <p className="mt-4">Loading zones...</p>;
+  if (loading)   return <div className="card-ui" style={{ color: 'var(--muted)', padding: 20 }}>Loading zones…</div>;
   if (zones.length === 0) return null;
 
-  const getColor = (score: number) => {
-    if (score >= 0.66) return 'bg-red-500 text-white';
-    if (score >= 0.33) return 'bg-yellow-400 text-black';
-    return 'bg-green-500 text-white';
+  const bg = (score: number) => {
+    if (score >= 0.66) return { background: 'rgba(255,59,47,0.2)',  border: '1px solid rgba(255,59,47,0.4)',  color: '#ff6b6b' };
+    if (score >= 0.33) return { background: 'rgba(255,176,46,0.2)', border: '1px solid rgba(255,176,46,0.4)', color: '#ffb02e' };
+    return               { background: 'rgba(59,224,108,0.2)',  border: '1px solid rgba(59,224,108,0.4)',  color: '#3be06c' };
   };
 
   return (
-    <div className="my-4 p-4 border rounded bg-white">
-      <h2 className="font-semibold mb-2">Field Stress Heatmap (Click a zone for advice)</h2>
-      <div className="grid grid-cols-4 gap-2">
+    <div className="card-ui" style={{ marginBottom: 20 }}>
+      <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 600 }}>
+        Field Stress Heatmap
+      </h3>
+      <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 16 }}>
+        Click a zone to get treatment advice.
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
         {zones.map((z, idx) => (
           <button
             key={idx}
-            onClick={() => onSelectZone?.(idx)}
-            className={`p-2 rounded text-xs text-left ${getColor(z.stress_score)}`}
+            onClick={() => { setSelected(idx); onSelectZone?.(idx); }}
+            style={{
+              ...bg(z.stress_score),
+              borderRadius: 10,
+              padding: '10px 8px',
+              cursor: 'pointer',
+              textAlign: 'left',
+              outline: selected === idx ? '2px solid var(--lime)' : 'none',
+              outlineOffset: 2,
+            }}
           >
-            <div className="font-bold">Zone {idx + 1}</div>
-            <div>{z.classification} ({Math.round(z.confidence * 100)}%)</div>
-            <div>Stress: {z.stress_score.toFixed(2)}</div>
+            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 3 }}>Zone {idx + 1}</div>
+            <div style={{ fontSize: 11, opacity: 0.85 }}>{z.classification}</div>
+            <div style={{ fontSize: 11 }}>Stress {z.stress_score.toFixed(2)}</div>
           </button>
         ))}
       </div>
