@@ -20,7 +20,7 @@ vi.mock('react-leaflet', () => ({
 describe('App', () => {
   it('renders the hero heading', () => {
     render(<App />);
-    expect(screen.getByText(/Smart Farming/i)).toBeTruthy();
+    expect(screen.getByText(/Aerial Drone/i)).toBeTruthy();
   });
 
   it('renders sign-in prompt when not logged in', () => {

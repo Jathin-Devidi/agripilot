@@ -11,9 +11,10 @@ interface DashboardSectionProps {
   token: string;
   user: AuthUser;
   onLogout: () => void;
+  initialPrompt?: string;
 }
 
-const DashboardSection: React.FC<DashboardSectionProps> = ({ token, user, onLogout }) => {
+const DashboardSection: React.FC<DashboardSectionProps> = ({ token, user, onLogout, initialPrompt }) => {
   const { t } = useTranslation();
   const [missionId, setMissionId] = useState<string>('');
   const [approved, setApproved] = useState<boolean>(false);
@@ -29,63 +30,58 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({ token, user, onLogo
 
   return (
     <>
-      {/* User bar */}
-      <div
-        className="card-ui"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 24,
-          padding: '14px 20px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontSize: 20, fontFamily: '"Space Grotesk", sans-serif', fontWeight: 700 }}>
-            {t('title')}
-          </span>
+      {/* ── Glassmorphic User Status Bar ───────────────────────────────── */}
+      <div className="glass-panel p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#10b981] to-[#c6f432] flex items-center justify-center text-[#05170d] font-bold text-lg shadow-lg shadow-emerald-900/40">
+            ✈
+          </div>
+          <div>
+            <span className="text-base font-bold text-white tracking-tight block">
+              {t('title')}
+            </span>
+            <span className="text-xs text-[#95af9c]">
+              MAVLink telemetry: <span className="text-emerald-400">Standby (SITL Mode)</span>
+            </span>
+          </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-            {user.email}
-          </span>
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              padding: '3px 10px',
-              borderRadius: 999,
-              background: 'rgba(198,244,50,0.15)',
-              color: 'var(--lime)',
-              border: '1px solid rgba(198,244,50,0.3)',
-            }}
-          >
+
+        <div className="flex items-center gap-3">
+          <div className="text-right hidden sm:block">
+            <div className="text-xs font-medium text-white">{user.email}</div>
+            <div className="text-[11px] text-[#95af9c] capitalize">{user.role} Privilege</div>
+          </div>
+          <span className="text-xs font-bold font-mono uppercase px-2.5 py-1 rounded-full bg-[#c6f432]/15 text-[#c6f432] border border-[#c6f432]/30">
             {user.role}
           </span>
-          <button className="btn ghost" style={{ padding: '6px 14px', fontSize: 13 }} onClick={onLogout}>
+          <button
+            className="btn ghost text-xs py-1.5 px-3"
+            onClick={onLogout}
+          >
             Logout
           </button>
         </div>
       </div>
 
-      {/* Mission command */}
+      {/* ── Mission Command Input ────────────────────────────────────── */}
       {canModify ? (
-        <CommandBox token={token} onMissionCreated={handleMissionCreated} />
+        <CommandBox
+          token={token}
+          onMissionCreated={handleMissionCreated}
+          initialPrompt={initialPrompt}
+        />
       ) : (
-        <div
-          className="card-ui"
-          style={{ marginBottom: 20, padding: '14px 20px', color: 'var(--muted)', fontSize: 14 }}
-        >
-          ℹ️ Signed in as <strong style={{ color: 'var(--text)' }}>viewer</strong> (read-only).
-          Mission creation and approval are disabled.
+        <div className="glass-panel p-4 mb-6 text-sm text-[#95af9c] flex items-center gap-2 border-amber-500/30">
+          <span className="text-amber-400 text-base">ℹ</span>
+          <span>
+            Signed in as <strong className="text-white">viewer</strong> (read-only). Mission creation and approval require an operator account.
+          </span>
         </div>
       )}
 
-      {/* Mission detail panels */}
-      {missionId && (
-        <>
+      {/* ── Active Mission Glass Panes ────────────────────────────────── */}
+      {missionId ? (
+        <div className="space-y-6">
           <PlanReview
             missionId={missionId}
             token={token}
@@ -105,24 +101,17 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({ token, user, onLogo
             zoneIndex={selectedZone}
             approved={approved}
           />
-        </>
-      )}
-
-      {!missionId && (
-        <div
-          className="card-ui"
-          style={{
-            textAlign: 'center',
-            padding: '60px 20px',
-            color: 'var(--muted)',
-            marginTop: 8,
-          }}
-        >
-          <div style={{ fontSize: 36, marginBottom: 12 }}>🛸</div>
-          <p style={{ fontSize: 15 }}>
+        </div>
+      ) : (
+        <div className="glass-panel py-16 px-6 text-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-3xl">
+            🛰
+          </div>
+          <h4 className="text-lg font-bold text-white mb-2">No Active Survey Mission</h4>
+          <p className="text-sm text-[#95af9c] max-w-md mx-auto">
             {canModify
-              ? 'Type a command above to plan your first mission.'
-              : 'No missions yet. Ask an operator to create one.'}
+              ? 'Type a plain language prompt above to trigger the 5-agent planning sequence.'
+              : 'Waiting for an operator to initialize the next agricultural flight.'}
           </p>
         </div>
       )}

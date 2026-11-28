@@ -1,26 +1,39 @@
 import React from 'react';
 
 const FooterSection: React.FC = () => (
-  <footer style={{ padding: '32px 0', borderTop: '1px solid var(--line)' }}>
-    <div className="wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-      <span style={{ color: 'var(--muted)', fontSize: 13 }}>
-        © {new Date().getFullYear()} AgriPilot · Agentic drones for precision agriculture
-      </span>
-      <div style={{ display: 'flex', gap: 24, fontSize: 13, color: 'var(--muted)' }}>
-        <a href="#how" style={{ color: 'inherit', textDecoration: 'none' }}>How it works</a>
-        <a href="#dash" style={{ color: 'inherit', textDecoration: 'none' }}>Dashboard</a>
+  <footer className="border-t border-white/10 py-12 relative z-10 bg-[#040d08]/80 backdrop-blur-xl">
+    <div className="wrap flex flex-col md:flex-row items-center justify-between gap-6">
+      <div className="flex items-center gap-3">
+        <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#10b981] to-[#c6f432] flex items-center justify-center text-[#05170d] font-bold text-sm">
+          ✈
+        </div>
+        <div>
+          <div className="font-bold text-sm text-white tracking-tight">agripilot</div>
+          <div className="text-xs text-[#95af9c]">
+            Agentic drone mission planner for precision agriculture
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-6 text-xs text-[#95af9c]">
+        <a href="#top" className="hover:text-white transition-colors">Overview</a>
+        <a href="#visualizer" className="hover:text-white transition-colors">Aerial Scanning</a>
+        <a href="#how" className="hover:text-white transition-colors">5 Agents</a>
+        <a href="#dash" className="hover:text-white transition-colors">Mission Console</a>
         <a
-          href="https://github.com"
+          href="https://github.com/Jathin-Devidi/agripilot"
           target="_blank"
           rel="noopener noreferrer"
-          style={{ color: 'inherit', textDecoration: 'none' }}
+          className="text-[#c6f432] hover:underline flex items-center gap-1 font-medium"
         >
-          GitHub
+          GitHub Repo ↗
         </a>
       </div>
-      <span style={{ color: 'var(--muted)', fontSize: 11, opacity: 0.6 }}>
-        Demo only · Not for real operations
-      </span>
+
+      <div className="text-xs text-[#95af9c]/60 text-center md:text-right">
+        <div>© {new Date().getFullYear()} AgriPilot. Open Source MIT.</div>
+        <div>Simulated SITL &amp; Replay Mode Only.</div>
+      </div>
     </div>
   </footer>
 );

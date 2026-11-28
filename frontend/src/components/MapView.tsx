@@ -1,20 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import API_BASE from '../api';
 
-// Fix Leaflet default icon broken by Webpack/Vite asset hashing
-// Must be done before MapContainer renders
 let leafletFixed = false;
 async function fixLeafletIcons() {
   if (leafletFixed) return;
   leafletFixed = true;
-  const L = (await import('leaflet')).default;
-  // @ts-ignore
-  delete L.Icon.Default.prototype._getIconUrl;
-  L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-    iconUrl:       'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-    shadowUrl:     'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-  });
+  try {
+    const leafletMod: any = await import('leaflet');
+    const L = leafletMod.default || leafletMod;
+    if (L && L.Icon && L.Icon.Default && L.Icon.Default.prototype) {
+      delete (L.Icon.Default.prototype as any)._getIconUrl;
+      L.Icon.Default.mergeOptions({
+        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+        iconUrl:       'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+        shadowUrl:     'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+      });
+    }
+  } catch (e) {
+    console.warn('Leaflet icon fix skipped:', e);
+  }
 }
 
 interface MapViewProps {
@@ -27,17 +31,20 @@ const MapView: React.FC<MapViewProps> = ({ missionId, token }) => {
   const [error, setError] = useState<string | null>(null);
   const [MapComponents, setMapComponents] = useState<any>(null);
 
-  // Dynamically import react-leaflet to avoid SSR issues
   useEffect(() => {
     fixLeafletIcons();
-    import('react-leaflet').then((m) => {
-      setMapComponents({
-        MapContainer: m.MapContainer,
-        TileLayer:    m.TileLayer,
-        Polyline:     m.Polyline,
-        Marker:       m.Marker,
+    import('react-leaflet')
+      .then((m: any) => {
+        setMapComponents({
+          MapContainer: m.MapContainer,
+          TileLayer:    m.TileLayer,
+          Polyline:     m.Polyline,
+          Marker:       m.Marker,
+        });
+      })
+      .catch((err) => {
+        console.error('Failed to load react-leaflet:', err);
       });
-    });
   }, []);
 
   useEffect(() => {

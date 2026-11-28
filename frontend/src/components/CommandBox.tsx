@@ -1,17 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import API_BASE from '../api';
 
 interface CommandBoxProps {
   token: string;
   onMissionCreated: (missionId: string) => void;
+  initialPrompt?: string;
 }
 
-const CommandBox: React.FC<CommandBoxProps> = ({ token, onMissionCreated }) => {
+const CommandBox: React.FC<CommandBoxProps> = ({ token, onMissionCreated, initialPrompt }) => {
   const { t } = useTranslation();
-  const [command, setCommand] = useState('');
+  const [command, setCommand] = useState(
+    'Survey the north field at 50m altitude with 70% overlap and flag abnormal crop stress'
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialPrompt) {
+      setCommand(initialPrompt);
+    }
+  }, [initialPrompt]);
 
   const submit = async () => {
     setLoading(true);
@@ -39,38 +48,63 @@ const CommandBox: React.FC<CommandBoxProps> = ({ token, onMissionCreated }) => {
   };
 
   return (
-    <div className="card-ui mb-6">
-      <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 600 }}>
-        {t('Enter mission command')}
-      </h3>
-      <textarea
-        style={{
-          width: '100%',
-          background: 'rgba(0,0,0,0.3)',
-          border: '1px solid var(--line)',
-          borderRadius: 10,
-          padding: '10px 14px',
-          color: 'var(--text)',
-          fontSize: 14,
-          fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
-          resize: 'vertical',
-          marginBottom: 12,
-        }}
-        rows={3}
-        placeholder='e.g. "Survey the north field at 50 m and flag anything abnormal"'
-        value={command}
-        onChange={(e) => setCommand(e.target.value)}
-        disabled={loading}
-      />
-      <button
-        className="btn"
-        onClick={submit}
-        disabled={loading || !command.trim()}
-      >
-        {loading ? 'Planning mission…' : t('submit')}
-      </button>
+    <div className="glass-panel p-6 mb-6">
+      <div className="flex items-center justify-between mb-3">
+        <label className="text-sm font-bold text-white flex items-center gap-2">
+          <span>Prompt The AI Agent Team</span>
+          <span className="text-xs px-2 py-0.5 rounded-full bg-[#c6f432]/10 text-[#c6f432] border border-[#c6f432]/25 font-normal">
+            Natural Language
+          </span>
+        </label>
+        <span className="text-xs text-[#95af9c]">Supports English, Telugu &amp; Hindi</span>
+      </div>
+
+      <div className="relative mb-3">
+        <textarea
+          className="w-full bg-black/40 border border-white/15 focus:border-[#c6f432] focus:ring-1 focus:ring-[#c6f432] rounded-xl p-3.5 text-sm text-white placeholder-white/30 resize-y transition-all outline-none font-mono"
+          rows={3}
+          placeholder='e.g. "Survey the north corn field at 40m and detect early nitrogen deficit"'
+          value={command}
+          onChange={(e) => setCommand(e.target.value)}
+          disabled={loading}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-[#95af9c]">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          <span>Planner + Safety will validate before arming</span>
+        </div>
+
+        <button
+          className="btn"
+          onClick={submit}
+          disabled={loading || !command.trim()}
+        >
+          {loading ? (
+            <>
+              <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-black" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+              </svg>
+              Coordinating Agents…
+            </>
+          ) : (
+            <>
+              Generate Survey Plan
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            </>
+          )}
+        </button>
+      </div>
+
       {error && (
-        <p style={{ color: '#ff6b6b', marginTop: 10, fontSize: 13 }}>⚠ {error}</p>
+        <div className="mt-3 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
+          <span>⚠</span>
+          <span>{error}</span>
+        </div>
       )}
     </div>
   );
