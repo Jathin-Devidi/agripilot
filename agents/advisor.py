@@ -48,7 +48,7 @@ def generate_advice(state: MissionState, lang: str = "en") -> List[str]:
     """
     if not state.zones:
         raise RuntimeError("No zones to advise on")
-    tmpl = _TEMPLATES.get(lang, _TEMPLATES["en"])
+    tmpl = _TEMPLATES.get(lang.lower(), _TEMPLATES["en"])
     advices: List[str] = []
     for idx, zone in enumerate(state.zones, start=1):
         action = _ACTION_MAP.get(zone.classification, "monitor")

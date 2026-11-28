@@ -50,18 +50,18 @@ const CommandBox: React.FC<CommandBoxProps> = ({ token, onMissionCreated, initia
   return (
     <div className="glass-panel p-6 mb-6">
       <div className="flex items-center justify-between mb-3">
-        <label className="text-sm font-bold text-white flex items-center gap-2">
+        <label className="text-sm font-bold text-[#0c2918] flex items-center gap-2">
           <span>Prompt The AI Agent Team</span>
-          <span className="text-xs px-2 py-0.5 rounded-full bg-[#c6f432]/10 text-[#c6f432] border border-[#c6f432]/25 font-normal">
+          <span className="text-xs px-2 py-0.5 rounded-full bg-[#16a34a]/10 text-[#15803d] border border-[#16a34a]/30 font-semibold">
             Natural Language
           </span>
         </label>
-        <span className="text-xs text-[#95af9c]">Supports English, Telugu &amp; Hindi</span>
+        <span className="text-xs text-[#3d664c]">Supports English, Telugu &amp; Hindi</span>
       </div>
 
       <div className="relative mb-3">
         <textarea
-          className="w-full bg-black/40 border border-white/15 focus:border-[#c6f432] focus:ring-1 focus:ring-[#c6f432] rounded-xl p-3.5 text-sm text-white placeholder-white/30 resize-y transition-all outline-none font-mono"
+          className="w-full bg-white/85 border border-[#16a34a]/25 focus:border-[#16a34a] focus:ring-1 focus:ring-[#16a34a] rounded-xl p-3.5 text-sm text-[#0c2918] placeholder-[#3d664c]/50 resize-y transition-all outline-none font-mono"
           rows={3}
           placeholder='e.g. "Survey the north corn field at 40m and detect early nitrogen deficit"'
           value={command}
@@ -71,8 +71,8 @@ const CommandBox: React.FC<CommandBoxProps> = ({ token, onMissionCreated, initia
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-[#95af9c]">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+        <div className="flex items-center gap-2 text-xs text-[#3d664c]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a]" />
           <span>Planner + Safety will validate before arming</span>
         </div>
 
@@ -83,7 +83,7 @@ const CommandBox: React.FC<CommandBoxProps> = ({ token, onMissionCreated, initia
         >
           {loading ? (
             <>
-              <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-black" fill="none" viewBox="0 0 24 24">
+              <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
               </svg>

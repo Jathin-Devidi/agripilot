@@ -20,11 +20,12 @@ vi.mock('react-leaflet', () => ({
 describe('App', () => {
   it('renders the hero heading', () => {
     render(<App />);
-    expect(screen.getByText(/Aerial Drone/i)).toBeTruthy();
+    expect(screen.getByText(/Autonomous Drones/i)).toBeTruthy();
   });
 
-  it('renders sign-in prompt when not logged in', () => {
+  it('renders sign-in buttons when not logged in', () => {
     render(<App />);
-    expect(screen.getByText(/Sign in/i)).toBeTruthy();
+    const buttons = screen.getAllByText(/Sign In/i);
+    expect(buttons.length).toBeGreaterThan(0);
   });
 });

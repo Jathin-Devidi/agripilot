@@ -4,6 +4,7 @@ Utility to convert waypoints into QGroundControl / Mission Planner WPL 110 forma
 from dataclasses import dataclass
 from typing import List, Tuple
 
+
 @dataclass
 class MissionItem:
     """Represents a single MAVLink mission item.
@@ -35,6 +36,7 @@ class MissionItem:
     alt: float = 0.0
     autocontinue: int = 1
 
+
 def waypoints_to_wpl(waypoints: List[Tuple[float, float, float]]) -> str:
     """Convert a list of (lat, lon, alt) tuples into WPL 110 text.
 
@@ -42,6 +44,9 @@ def waypoints_to_wpl(waypoints: List[Tuple[float, float, float]]) -> str:
     (command 22) and then the survey waypoints. Finally an RTL (command 20) is
     appended. This minimal set is sufficient for the simulator and Mission Planner.
     """
+    if not waypoints:
+        return ""
+
     items: List[MissionItem] = []
     seq = 0
     # Home (we set latitude/longitude to first waypoint for simplicity)
@@ -58,7 +63,7 @@ def waypoints_to_wpl(waypoints: List[Tuple[float, float, float]]) -> str:
     # RTL
     items.append(MissionItem(seq=seq, current=0, frame=3, command=20, lat=home_lat, lon=home_lon, alt=0.0))
 
-    # Build tab‑separated lines
+    # Build tab-separated lines
     lines = []
     for it in items:
         line = "\t".join([
@@ -77,3 +82,16 @@ def waypoints_to_wpl(waypoints: List[Tuple[float, float, float]]) -> str:
         ])
         lines.append(line)
     return "\n".join(lines) + "\n"
+
+
+def write_waypoints_file(waypoints: List[Tuple[float, float, float]], out_path: str = "survey.waypoints") -> None:
+    """Write waypoints to a QGroundControl / Mission Planner compatible WPL 110 file.
+
+    Parameters
+    ----------
+    waypoints: List of (lat, lon, alt) tuples.
+    out_path: Destination file path.
+    """
+    content = "QGC WPL 110\n" + waypoints_to_wpl(waypoints)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(content)

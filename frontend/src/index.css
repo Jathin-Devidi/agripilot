@@ -3,20 +3,20 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
-  --bg: #040d08;
-  --bg-gradient: radial-gradient(circle at 50% 0%, #0d2e1b 0%, #06170e 50%, #030805 100%);
-  --card-glass: rgba(14, 34, 23, 0.45);
-  --card-glass-hover: rgba(22, 54, 36, 0.65);
-  --text: #eef8ee;
-  --muted: #95af9c;
-  --line: rgba(255, 255, 255, 0.12);
-  --line-glow: rgba(198, 244, 50, 0.4);
-  --lime: #c6f432;
+  color-scheme: light;
+  --bg: #edf7ef;
+  --bg-gradient: radial-gradient(circle at 50% 0%, #f4fbf6 0%, #e1f4e5 55%, #d3eed8 100%);
+  --card-glass: rgba(255, 255, 255, 0.74);
+  --card-glass-hover: rgba(255, 255, 255, 0.90);
+  --text: #0c2918;
+  --muted: #3d664c;
+  --line: rgba(22, 163, 74, 0.22);
+  --line-glow: rgba(22, 163, 74, 0.45);
+  --lime: #16a34a;
   --emerald: #10b981;
-  --cyan: #38bdf8;
-  --amber: #f59e0b;
-  --rose: #f43f5e;
+  --cyan: #0284c7;
+  --amber: #d97706;
+  --rose: #e11d48;
 }
 
 html {
@@ -25,7 +25,11 @@ html {
 
 body {
   background: var(--bg);
-  background-image: var(--bg-gradient);
+  background-image: 
+    linear-gradient(to bottom, rgba(237, 249, 240, 0.35) 0%, rgba(223, 245, 228, 0.45) 50%, rgba(236, 249, 239, 0.62) 100%),
+    url('/field-bg.jpg');
+  background-size: cover;
+  background-position: center top;
   background-attachment: fixed;
   color: var(--text);
   font: 400 16px/1.6 Inter, system-ui, -apple-system, sans-serif;
@@ -45,66 +49,99 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
+/* TRANSPARENT TYPOGRAPHY (TEXT THROUGH WHICH BACKGROUND SHOWS)              */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+/* Transparent outline / stroke text */
+.text-transparent-stroke {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  -webkit-text-stroke: 1.75px #15803d;
+  text-shadow: 0 6px 24px rgba(22, 163, 74, 0.18);
+  letter-spacing: -0.02em;
+}
+
+/* Frosted glass knockout text (gradient transparent fill) */
+.text-transparent-glass {
+  background: linear-gradient(180deg, rgba(12, 41, 24, 0.92) 0%, rgba(20, 83, 45, 0.42) 78%, rgba(22, 163, 74, 0.34) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.75px rgba(20, 83, 45, 0.35);
+  filter: drop-shadow(0 4px 14px rgba(255, 255, 255, 0.65));
+}
+
+/* Watermark outline text for ultra-modern background aesthetic */
+.watermark-text {
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 900;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1px rgba(20, 83, 45, 0.10);
+  user-select: none;
+  pointer-events: none;
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
 /* GLASSMORPHISM PRIMITIVES                                                  */
 /* ────────────────────────────────────────────────────────────────────────── */
 
 .glass-panel {
-  background: rgba(10, 26, 17, 0.45);
+  background: rgba(255, 255, 255, 0.74);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(22, 163, 74, 0.22);
   box-shadow: 
-    0 20px 50px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    0 18px 42px rgba(16, 78, 42, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
   border-radius: 24px;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-panel:hover {
-  border-color: rgba(198, 244, 50, 0.35);
+  border-color: rgba(22, 163, 74, 0.45);
   box-shadow: 
-    0 24px 60px rgba(0, 0, 0, 0.55),
-    0 0 30px rgba(198, 244, 50, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    0 22px 52px rgba(16, 78, 42, 0.16),
+    0 0 28px rgba(34, 197, 94, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .glass-pill {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.76);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(22, 163, 74, 0.24);
+  box-shadow: 0 4px 12px rgba(16, 78, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   border-radius: 9999px;
   padding: 6px 16px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: var(--text);
+  color: #14532d;
 }
 
 .glass-pill-lime {
-  background: rgba(198, 244, 50, 0.08);
-  border: 1px solid rgba(198, 244, 50, 0.35);
-  box-shadow: 0 0 20px rgba(198, 244, 50, 0.12);
-  color: var(--lime);
+  background: rgba(22, 163, 74, 0.12);
+  border: 1px solid rgba(22, 163, 74, 0.38);
+  box-shadow: 0 4px 18px rgba(22, 163, 74, 0.12);
+  color: #15803d;
 }
 
 .card-ui {
-  background: rgba(12, 30, 20, 0.55);
+  background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(22, 163, 74, 0.20);
+  box-shadow: 0 14px 34px rgba(16, 78, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   border-radius: 20px;
   padding: 24px;
   transition: all 0.25s ease;
 }
 
 .card-ui:hover {
-  border-color: rgba(198, 244, 50, 0.35);
+  border-color: rgba(22, 163, 74, 0.42);
   transform: translateY(-2px);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45), 0 0 24px rgba(198, 244, 50, 0.08);
+  box-shadow: 0 18px 42px rgba(16, 78, 42, 0.14), 0 0 20px rgba(34, 197, 94, 0.10);
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -118,20 +155,20 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
   justify-content: center;
   padding: 12px 24px;
   border-radius: 999px;
-  background: var(--lime);
-  color: #05140b;
+  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+  color: #ffffff;
   font-weight: 700;
   font-size: 15px;
   border: 0;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(198, 244, 50, 0.25);
+  box-shadow: 0 8px 24px rgba(22, 163, 74, 0.28);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   text-decoration: none;
 }
 
 .btn:hover:not(:disabled) {
   transform: translateY(-2px) scale(1.02);
-  box-shadow: 0 12px 32px rgba(198, 244, 50, 0.45);
+  box-shadow: 0 12px 32px rgba(22, 163, 74, 0.38);
 }
 
 .btn:disabled {
@@ -141,40 +178,40 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
 }
 
 .btn.ghost {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: var(--text);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: #14532d;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+  box-shadow: 0 4px 14px rgba(16, 78, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .btn.ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: var(--lime);
-  color: #fff;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #16a34a;
+  color: #0c2918;
+  box-shadow: 0 8px 24px rgba(16, 78, 42, 0.14);
 }
 
 .wbtn {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: #ffffff;
-  color: #051a0d;
+  background: #14532d;
+  color: #ffffff;
   font-weight: 700;
   font-size: 15px;
   padding: 12px 24px;
   border-radius: 999px;
-  box-shadow: 0 10px 30px rgba(255, 255, 255, 0.25);
+  box-shadow: 0 10px 28px rgba(20, 83, 45, 0.22);
   transition: all 0.2s ease;
   text-decoration: none;
 }
 
 .wbtn:hover {
   transform: translateY(-2px);
-  background: #f1f9ea;
-  box-shadow: 0 14px 40px rgba(198, 244, 50, 0.35);
+  background: #166534;
+  box-shadow: 0 14px 36px rgba(22, 163, 74, 0.32);
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -193,19 +230,19 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
   justify-content: space-between;
   padding: 10px 14px 10px 24px;
   border-radius: 9999px;
-  background: rgba(8, 24, 15, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(242, 253, 245, 0.82);
+  border: 1px solid rgba(22, 163, 74, 0.25);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  color: #fff;
+  box-shadow: 0 14px 36px rgba(16, 78, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: #0c2918;
 }
 
 .glogo {
   font-weight: 700;
   font-size: 22px;
   letter-spacing: -0.02em;
-  color: #fff;
+  color: #0c2918;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -216,30 +253,30 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--lime), var(--emerald));
+  background: linear-gradient(135deg, #22c55e, #15803d);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 16px rgba(198, 244, 50, 0.45);
+  box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35);
 }
 
 .gl {
   display: flex;
   gap: 32px;
-  font-weight: 500;
+  font-weight: 600;
   font-size: 14px;
+  color: #14532d;
 }
 
 .gl a {
-  opacity: 0.8;
+  opacity: 0.82;
   transition: all 0.2s ease;
   text-decoration: none;
 }
 
 .gl a:hover {
   opacity: 1;
-  color: var(--lime);
-  text-shadow: 0 0 12px rgba(198, 244, 50, 0.5);
+  color: #16a34a;
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -251,15 +288,15 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
   border-radius: 50%;
   filter: blur(90px);
   pointer-events: none;
-  opacity: 0.35;
-  mix-blend-mode: screen;
+  opacity: 0.45;
+  mix-blend-mode: multiply;
   z-index: 1;
 }
 
 .orb-1 {
   width: 500px;
   height: 500px;
-  background: radial-gradient(circle, #10b981 0%, rgba(16, 185, 129, 0) 70%);
+  background: radial-gradient(circle, #bbf7d0 0%, rgba(187, 247, 208, 0) 70%);
   top: 5%;
   left: 10%;
   animation: floatOrb 20s ease-in-out infinite alternate;
@@ -268,7 +305,7 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
 .orb-2 {
   width: 450px;
   height: 450px;
-  background: radial-gradient(circle, #c6f432 0%, rgba(198, 244, 50, 0) 70%);
+  background: radial-gradient(circle, #86efac 0%, rgba(134, 239, 172, 0) 70%);
   top: 25%;
   right: 8%;
   animation: floatOrb 16s ease-in-out infinite alternate-reverse;
@@ -277,7 +314,7 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
 .orb-3 {
   width: 380px;
   height: 380px;
-  background: radial-gradient(circle, #38bdf8 0%, rgba(56, 189, 248, 0) 70%);
+  background: radial-gradient(circle, #a7f3d0 0%, rgba(167, 243, 208, 0) 70%);
   bottom: 10%;
   left: 35%;
   animation: floatOrb 24s ease-in-out infinite alternate;
@@ -290,7 +327,7 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
-/* HERO SECTION                                                              */
+/* HERO SECTION WITH GLASSMORPHIC FIELD BACKGROUND                           */
 /* ────────────────────────────────────────────────────────────────────────── */
 
 .hero-glass {
@@ -303,122 +340,169 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
   overflow: hidden;
 }
 
+/* Real Farm Field Backdrop — Crisp & Clear with Subtle Light Green Tint */
+.hero-field-backdrop {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    linear-gradient(to bottom, rgba(240, 253, 244, 0.16) 0%, rgba(220, 247, 228, 0.28) 50%, rgba(237, 249, 240, 0.58) 100%),
+    url('/field-bg.jpg');
+  background-size: cover;
+  background-position: center 30%;
+  filter: saturate(118%) contrast(1.04);
+  pointer-events: none;
+  z-index: 0;
+}
+
 .hero-grid-bg {
   position: absolute;
   inset: 0;
   background-image: 
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 50px 50px;
+    linear-gradient(rgba(22, 163, 74, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(22, 163, 74, 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
   mask-image: radial-gradient(circle at 50% 40%, black 40%, transparent 80%);
   -webkit-mask-image: radial-gradient(circle at 50% 40%, black 40%, transparent 80%);
   pointer-events: none;
+  z-index: 1;
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
-/* DRONE SCANNING STAGE (Inspired by uploaded Image 1)                       */
+/* REAL-TIME DRONE AERIAL SCANNING STAGE WITH FIELD & RAYS                  */
 /* ────────────────────────────────────────────────────────────────────────── */
 
-.drone-stage {
+.field-stage-container {
   position: relative;
   width: 100%;
-  height: 420px;
+  height: 480px;
   border-radius: 28px;
-  background: rgba(8, 22, 14, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   overflow: hidden;
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 
+    0 25px 60px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-/* Simulated 3D perspective terrain grid */
-.scan-ground {
+/* Clear crop field visible inside the stage with perspective */
+.stage-field-bg {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 65%;
-  perspective: 400px;
-  overflow: hidden;
-  mask-image: linear-gradient(to top, black 70%, transparent);
-  -webkit-mask-image: linear-gradient(to top, black 70%, transparent);
-}
-
-.ground-plane {
-  width: 140%;
-  height: 200%;
-  margin-left: -20%;
-  transform: rotateX(60deg);
-  transform-origin: 50% 100%;
+  inset: 0;
   background-image: 
-    linear-gradient(to right, rgba(16, 185, 129, 0.15) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(16, 185, 129, 0.15) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-color: #07190e;
+    linear-gradient(to bottom, rgba(5, 20, 12, 0.08), rgba(3, 12, 7, 0.32)),
+    url('/field-bg.jpg');
+  background-size: cover;
+  background-position: center bottom;
+  transform: perspective(600px) rotateX(20deg) scale(1.1);
+  transform-origin: center bottom;
+  filter: contrast(1.08) brightness(1.02);
 }
 
-/* Holographic beam projecting from drone down to field */
-.scan-beam {
+/* Subtle glass veil over the field */
+.stage-glass-veil {
   position: absolute;
-  top: 95px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 0;
-  height: 0;
-  border-left: 170px solid transparent;
-  border-right: 170px solid transparent;
-  border-bottom: 270px solid rgba(56, 189, 248, 0.18);
+  inset: 0;
+  background: rgba(237, 249, 240, 0.05);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.28);
+}
+
+/* Coordinate Boundary Geofence Line */
+.geofence-boundary {
+  position: absolute;
+  inset: 24px;
+  border: 1px dashed rgba(198, 244, 50, 0.45);
+  border-radius: 18px;
   pointer-events: none;
-  filter: blur(1px);
-  animation: pulseBeam 4s ease-in-out infinite alternate;
+  box-shadow: inset 0 0 30px rgba(198, 244, 50, 0.05);
 }
 
-@keyframes pulseBeam {
-  0% { opacity: 0.5; filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.2)); }
-  100% { opacity: 0.85; filter: drop-shadow(0 0 24px rgba(56, 189, 248, 0.45)); }
-}
-
-/* NDVI heatmap tiles on the ground */
-.heatmap-overlay {
+/* Trailing Surveyed Swath (Lawnmower paths painted on ground) */
+.surveyed-swaths {
   position: absolute;
-  bottom: 25px;
-  left: 50%;
-  transform: translateX(-50%) rotateX(55deg);
-  width: 320px;
-  height: 180px;
+  inset: 30px;
+  opacity: 0.35;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(56, 189, 248, 0.25) 0px,
+    rgba(56, 189, 248, 0.25) 20px,
+    transparent 20px,
+    transparent 40px
+  );
+  pointer-events: none;
+  mask-image: linear-gradient(to right, black var(--scan-progress, 65%), transparent var(--scan-progress, 65%));
+  -webkit-mask-image: linear-gradient(to right, black var(--scan-progress, 65%), transparent var(--scan-progress, 65%));
+}
+
+/* Sweeping sensor ray laser lines */
+.sensor-ray-line {
+  stroke-dasharray: 6 3;
+  animation: rayPulse 1.5s linear infinite;
+}
+
+@keyframes rayPulse {
+  to { stroke-dashoffset: -18; }
+}
+
+/* Ground Footprint Grid */
+.ground-footprint {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 12px;
+  border: 1.5px solid var(--cyan);
+  box-shadow: 
+    0 0 25px rgba(56, 189, 248, 0.6),
+    inset 0 0 20px rgba(56, 189, 248, 0.35);
+  pointer-events: none;
+  transition: all 0.2s ease-out;
+  overflow: hidden;
+}
+
+/* 3D Perspective Ground Heatmap matching Image 1 Reference */
+.ndvi-heatmap-projection {
+  position: absolute;
+  inset: 0;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  grid-template-rows: repeat(4, 1fr);
-  gap: 3px;
-  padding: 4px;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  border-radius: 6px;
-  box-shadow: 0 0 30px rgba(16, 185, 129, 0.3);
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  gap: 1.5px;
+  padding: 2px;
+  opacity: 0.88;
+  mix-blend-mode: screen;
 }
 
-.hm-cell {
+.ndvi-cell {
   border-radius: 2px;
-  transition: background-color 0.8s ease;
+  transition: background-color 0.4s ease;
 }
 
-/* Floating drone with rotor animations */
-.drone-unit {
+/* Wavelength beam pulse ring */
+.frustum-scan-ring {
+  stroke-dasharray: 4 2;
+  animation: ringPulse 2s ease-in-out infinite;
+}
+
+@keyframes ringPulse {
+  0% { opacity: 0.2; transform: scale(0.96); }
+  50% { opacity: 0.9; transform: scale(1.02); }
+  100% { opacity: 0.2; transform: scale(0.96); }
+}
+
+/* Sweeping Laser Radar Line inside Footprint */
+.radar-sweep {
   position: absolute;
-  top: 30px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  filter: drop-shadow(0 20px 24px rgba(0, 0, 0, 0.65));
-  animation: droneHover 4s ease-in-out infinite;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(to bottom, transparent, #c6f432, #38bdf8, transparent);
+  box-shadow: 0 0 8px #c6f432;
+  animation: radarSweep 2s ease-in-out infinite alternate;
 }
 
-@keyframes droneHover {
-  0%, 100% { transform: translateX(-50%) translateY(0); }
-  50% { transform: translateX(-50%) translateY(-12px); }
+@keyframes radarSweep {
+  0% { left: 5%; opacity: 0.3; }
+  100% { left: 95%; opacity: 1; }
 }
 
+/* Propeller Blur Animation */
 .rotor-spin {
   transform-box: fill-box;
   transform-origin: center;
@@ -430,35 +514,18 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
   100% { transform: rotate(360deg); }
 }
 
-/* Sweeping laser scanline */
-.sweep-line {
-  position: absolute;
-  left: 15%;
-  right: 15%;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--cyan), var(--lime), transparent);
-  box-shadow: 0 0 12px var(--cyan);
-  animation: sweepAnim 3.5s ease-in-out infinite;
-}
-
-@keyframes sweepAnim {
-  0% { top: 120px; opacity: 0.2; }
-  50% { top: 350px; opacity: 0.9; }
-  100% { top: 120px; opacity: 0.2; }
-}
-
 /* ────────────────────────────────────────────────────────────────────────── */
 /* AGENTS CAROUSEL & MARQUEE                                                 */
 /* ────────────────────────────────────────────────────────────────────────── */
 
 .band-glass {
   overflow: hidden;
-  border-block: 1px solid rgba(255, 255, 255, 0.12);
+  border-block: 1px solid rgba(22, 163, 74, 0.22);
   padding: 16px 0;
-  background: rgba(14, 38, 24, 0.5);
+  background: rgba(220, 247, 228, 0.78);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  color: var(--lime);
+  color: #15803d;
 }
 
 .band-glass div {
@@ -479,21 +546,21 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
 /* ────────────────────────────────────────────────────────────────────────── */
 
 .stat-glass-card {
-  background: rgba(12, 30, 20, 0.45);
+  background: rgba(255, 255, 255, 0.76);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(22, 163, 74, 0.22);
   border-radius: 20px;
   padding: 24px;
   text-align: center;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 14px 34px rgba(16, 78, 42, 0.09);
   transition: all 0.25s ease;
 }
 
 .stat-glass-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(198, 244, 50, 0.4);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45), 0 0 24px rgba(198, 244, 50, 0.1);
+  border-color: rgba(22, 163, 74, 0.48);
+  box-shadow: 0 18px 42px rgba(16, 78, 42, 0.14), 0 0 24px rgba(34, 197, 94, 0.12);
 }
 
 .stat-num {
@@ -501,7 +568,7 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
   font-weight: 700;
   font-size: clamp(32px, 4vw, 44px);
   line-height: 1.1;
-  background: linear-gradient(135deg, #ffffff 40%, var(--lime) 100%);
+  background: linear-gradient(135deg, #0c2918 20%, #16a34a 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   margin-bottom: 6px;
@@ -514,6 +581,6 @@ h1, h2, h3, h4, .glogo, .btn, .wbtn, .grotesk {
 @media (max-width: 860px) {
   .gl { display: none; }
   .gnav { padding: 8px 16px; }
-  .drone-stage { height: 360px; }
+  .field-stage-container { height: 390px; }
   .hero-glass { padding: 110px 0 50px; }
 }

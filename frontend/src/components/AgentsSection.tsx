@@ -84,14 +84,14 @@ const AgentsSection: React.FC = () => {
       <section id="how" className="py-24 relative">
         <div className="wrap">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <span className="glass-pill glass-pill-lime mb-4">
+            <span className="glass-pill glass-pill-lime mb-4 font-semibold">
               Agentic Orchestration
             </span>
-            <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-white mb-4">
+            <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0c2918] mb-4">
               Five Specialized Agents. <br />
-              <span className="text-[#c6f432]">One Coordinated Flight.</span>
+              <span className="text-[#16a34a]">One Coordinated Flight.</span>
             </h2>
-            <p className="text-[#95af9c] text-base sm:text-lg">
+            <p className="text-[#3d664c] text-base sm:text-lg">
               No flight parameter ever reaches the drone without passing strict deterministic safety rules. 
               The LLM understands the farmer; deterministic code commands the craft.
             </p>
@@ -107,48 +107,48 @@ const AgentsSection: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-bold font-mono tracking-wider text-[#c6f432] bg-[#c6f432]/10 px-2.5 py-1 rounded-md border border-[#c6f432]/30">
+                    <span className="text-xs font-bold font-mono tracking-wider text-[#15803d] bg-[#16a34a]/10 px-2.5 py-1 rounded-md border border-[#16a34a]/25">
                       AGENT {a.num}
                     </span>
-                    <span className="text-[#38bdf8] p-2 rounded-xl bg-white/5 border border-white/10">
+                    <span className="text-[#0284c7] p-2 rounded-xl bg-emerald-50 border border-[#16a34a]/15">
                       {a.icon}
                     </span>
                   </div>
 
-                  <div className="text-xs text-[#95af9c] font-medium tracking-wide mb-1">
+                  <div className="text-xs text-[#3d664c] font-medium tracking-wide mb-1">
                     {a.badge}
                   </div>
-                  <h3 className="text-lg font-bold text-white mb-2 leading-snug">
+                  <h3 className="text-lg font-bold text-[#0c2918] mb-2 leading-snug">
                     {a.title}
                   </h3>
-                  <p className="text-sm text-[#95af9c] leading-relaxed">
+                  <p className="text-sm text-[#3d664c] leading-relaxed">
                     {a.desc}
                   </p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-[#95af9c]">
-                  <span>Status: <strong className="text-emerald-400">Deterministic</strong></span>
-                  <span className="text-[#c6f432]">Ready →</span>
+                <div className="mt-6 pt-4 border-t border-[#16a34a]/15 flex items-center justify-between text-xs text-[#3d664c]">
+                  <span>Status: <strong className="text-[#15803d]">Deterministic</strong></span>
+                  <span className="text-[#16a34a] font-semibold">Ready →</span>
                 </div>
               </div>
             ))}
 
             {/* Extra summary glass card */}
-            <div className="glass-panel p-6 flex flex-col justify-between bg-gradient-to-br from-[#0c2817]/70 to-[#07170e]/70 border-[#c6f432]/30">
+            <div className="glass-panel p-6 flex flex-col justify-between bg-gradient-to-br from-[#dcfce7]/85 to-[#f0fdf4]/85 border-[#16a34a]/30">
               <div>
-                <div className="inline-block px-3 py-1 rounded-full text-xs font-bold text-white bg-[#c6f432]/20 border border-[#c6f432]/40 mb-3">
+                <div className="inline-block px-3 py-1 rounded-full text-xs font-bold text-[#15803d] bg-[#16a34a]/15 border border-[#16a34a]/30 mb-3">
                   Safety Guarantee
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2">
+                <h3 className="text-xl font-bold text-[#0c2918] mb-2">
                   Human-In-The-Loop Approval
                 </h3>
-                <p className="text-sm text-[#95af9c] leading-relaxed">
+                <p className="text-sm text-[#3d664c] leading-relaxed">
                   Before the drone arms its rotors, the operator reviews the full path, estimated flight time, and safety criteria with a single click.
                 </p>
               </div>
 
               <div className="mt-6">
-                <a href="#dash" className="btn w-full text-sm py-2.5">
+                <a href="#console" className="btn w-full text-sm py-2.5">
                   Test In Mission Control
                 </a>
               </div>
