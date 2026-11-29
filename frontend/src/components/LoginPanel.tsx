@@ -61,8 +61,12 @@ const DEMO_ACCOUNTS = [
 ];
 
 async function safeJson(resp: Response): Promise<any> {
+  const contentType = resp.headers.get('content-type') || '';
   const text = await resp.text();
   if (!text) return {};
+  if (contentType.includes('text/html') || text.trim().startsWith('<')) {
+    return { __spaHtmlFallback: true };
+  }
   try {
     return JSON.parse(text);
   } catch {
@@ -70,8 +74,27 @@ async function safeJson(resp: Response): Promise<any> {
   }
 }
 
-function isBackendOfflineError(resp: Response, data: any): boolean {
+function isBackendUnavailable(resp: Response, data: any): boolean {
+  if (data?.__spaHtmlFallback) return true;
+  if (resp.status === 404 || resp.status === 405) return true;
   return resp.status >= 500 && !data?.detail;
+}
+
+function decodeJwtPayload(jwt: string): { email?: string; name?: string } | null {
+  try {
+    const part = jwt.split('.')[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      atob(b64)
+        .split('')
+        .map((c) => `%${(`00${c.charCodeAt(0).toString(16)}`).slice(-2)}`)
+        .join('')
+    );
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
 }
 
 function buildOfflineUser(email: string, role: 'admin' | 'operator' | 'viewer' = 'operator', name?: string): AuthUser {
@@ -142,6 +165,10 @@ const LoginPanel: React.FC<LoginPanelProps> = ({
     async (payload: { credential?: string; access_token?: string; email?: string }) => {
       setGoogleLoading(true);
       setError(null);
+      const decoded = payload.credential ? decodeJwtPayload(payload.credential) : null;
+      const fallbackEmail = payload.email || decoded?.email;
+      const fallbackName = decoded?.name;
+
       try {
         const resp = await fetch(`${API_BASE}/auth/google`, {
           method: 'POST',
@@ -149,10 +176,9 @@ const LoginPanel: React.FC<LoginPanelProps> = ({
           body: JSON.stringify({ ...payload, role }),
         });
         const data = await safeJson(resp);
-        if (!resp.ok) {
-          // If Vite proxy returns 500/502/504 with empty body, backend on :8001 is offline -> use replay/offline session
-          if (isBackendOfflineError(resp, data) && payload.email) {
-            onAuthenticated('offline-replay-token', buildOfflineUser(payload.email, role));
+        if (!resp.ok || isBackendUnavailable(resp, data)) {
+          if (isBackendUnavailable(resp, data) && fallbackEmail) {
+            onAuthenticated('offline-replay-token', buildOfflineUser(fallbackEmail, role, fallbackName));
             onClose?.();
             return;
           }
@@ -164,15 +190,15 @@ const LoginPanel: React.FC<LoginPanelProps> = ({
         onAuthenticated(data.access_token, data.user);
         onClose?.();
       } catch (err: unknown) {
-        if (err instanceof TypeError && payload.email) {
-          onAuthenticated('offline-replay-token', buildOfflineUser(payload.email, role));
+        if (err instanceof TypeError && fallbackEmail) {
+          onAuthenticated('offline-replay-token', buildOfflineUser(fallbackEmail, role, fallbackName));
           onClose?.();
           return;
         }
         setError(
           err instanceof Error
             ? err.message
-            : 'Unable to reach authentication server. Ensure backend is running on port 8001.'
+            : 'Unable to reach authentication server.'
         );
       } finally {
         setGoogleLoading(false);
@@ -268,8 +294,11 @@ const LoginPanel: React.FC<LoginPanelProps> = ({
         body: JSON.stringify({ email: cleaned }),
       });
       const data = await safeJson(resp);
-      if (!resp.ok) {
-        throw new Error(data.detail || 'Could not verify email.');
+      if (!resp.ok || isBackendUnavailable(resp, data)) {
+        const isKnownDemo = DEMO_ACCOUNTS.some((a) => a.email === cleaned);
+        setEmail(cleaned);
+        setStep(isKnownDemo ? 'password' : 'register');
+        return;
       }
       setEmail(cleaned);
       if (data.exists) {
@@ -304,8 +333,8 @@ const LoginPanel: React.FC<LoginPanelProps> = ({
         body: JSON.stringify({ email: cleaned, password }),
       });
       const data = await safeJson(resp);
-      if (!resp.ok) {
-        if (isBackendOfflineError(resp, data)) {
+      if (!resp.ok || isBackendUnavailable(resp, data)) {
+        if (isBackendUnavailable(resp, data)) {
           onAuthenticated('offline-replay-token', buildOfflineUser(cleaned, role));
           onClose?.();
           return;
@@ -359,8 +388,8 @@ const LoginPanel: React.FC<LoginPanelProps> = ({
         }),
       });
       const data = await safeJson(resp);
-      if (!resp.ok) {
-        if (isBackendOfflineError(resp, data)) {
+      if (!resp.ok || isBackendUnavailable(resp, data)) {
+        if (isBackendUnavailable(resp, data)) {
           onAuthenticated('offline-replay-token', buildOfflineUser(cleaned, role, name.trim() || undefined));
           onClose?.();
           return;

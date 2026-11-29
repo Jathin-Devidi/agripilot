@@ -225,7 +225,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({
       const res = await fetch(`${API_BASE}/missions`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
+      if (res.ok && !(res.headers.get('content-type') || '').includes('text/html')) {
         const data = await res.json();
         const remoteList = Array.isArray(data) ? data : Object.values(data || {});
         setMissions([...(localList as MissionSummary[]), ...(remoteList as MissionSummary[])]);
