@@ -1,8 +1,31 @@
 """
-Backend configuration – reads environment variables with sensible defaults.
+Backend configuration – reads environment variables (and optional .env file) with sensible defaults.
 """
 import os
+from pathlib import Path
 from pydantic import BaseModel
+
+
+def _load_dotenv_if_present() -> None:
+    """Load key=value pairs from agripilot/.env without requiring python-dotenv."""
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    if not env_path.is_file():
+        return
+    try:
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key:
+                os.environ.setdefault(key, val)
+    except OSError:
+        pass
+
+
+_load_dotenv_if_present()
 
 
 class Settings(BaseModel):
@@ -16,6 +39,7 @@ class Settings(BaseModel):
     vision_model_path: str = os.getenv("VISION_MODEL_PATH", "")
     jwt_secret: str = os.getenv("JWT_SECRET", "agripilot-dev-secret-change-in-prod")
     jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
+    google_client_id: str = os.getenv("GOOGLE_CLIENT_ID", "")
 
 
 settings = Settings()

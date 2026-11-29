@@ -7,6 +7,7 @@ interface HeroSectionProps {
   onOpenAuth: (mode: 'login' | 'register') => void;
   onSelectPrompt?: (prompt: string) => void;
   onNavigateConsole?: (prompt?: string) => void;
+  onNavigateDashboard?: () => void;
 }
 
 type SensorMode = 'ndvi' | 'lidar' | 'thermal';
@@ -62,6 +63,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
   onOpenAuth,
   onSelectPrompt,
   onNavigateConsole,
+  onNavigateDashboard,
 }) => {
   const [alt, setAlt] = useState('42.4');
   const [bat, setBat] = useState(86);
@@ -156,9 +158,9 @@ const HeroSection: React.FC<HeroSectionProps> = ({
           {userEmail ? (
             <div className="flex items-center gap-2">
               <button
-                onClick={() => onNavigateConsole?.()}
+                onClick={() => onNavigateDashboard?.()}
                 className="glass-pill text-xs py-1.5 px-3 hover:border-[#16a34a]/60 cursor-pointer"
-                title="Go to Mission Console"
+                title="Go to Dashboard"
               >
                 <span className="w-2 h-2 rounded-full bg-[#16a34a] animate-pulse" />
                 <span className="text-[#0c2918] max-w-[120px] truncate">{userEmail}</span>

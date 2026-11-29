@@ -7,6 +7,9 @@ import hmac
 import json
 import os
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
 from enum import Enum
 from typing import Callable, Dict, Optional
@@ -28,6 +31,7 @@ class UserCreate(BaseModel):
     email: str = Field(..., min_length=3)
     password: str = Field(..., min_length=6)
     role: Role = Role.OPERATOR
+    name: Optional[str] = None
 
 
 class UserLogin(BaseModel):
@@ -35,10 +39,23 @@ class UserLogin(BaseModel):
     password: str
 
 
+class EmailCheckRequest(BaseModel):
+    email: str
+
+
+class GoogleAuthRequest(BaseModel):
+    credential: Optional[str] = None
+    access_token: Optional[str] = None
+    email: Optional[str] = None
+    name: Optional[str] = None
+    role: Role = Role.OPERATOR
+
+
 class UserOut(BaseModel):
     id: str
     email: str
     role: Role
+    name: Optional[str] = None
 
 
 class TokenResponse(BaseModel):
@@ -186,6 +203,15 @@ def require_roles(*allowed_roles: Role) -> Callable[[UserOut], UserOut]:
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+@auth_router.post("/check-email")
+def check_email(payload: EmailCheckRequest):
+    """Check whether an email address is already registered (Amazon-style step 1)."""
+    email = payload.email.strip().lower()
+    if "@" not in email:
+        raise HTTPException(status_code=400, detail="Enter a valid email address")
+    return {"exists": email in _users_by_email, "email": email}
+
+
 @auth_router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: UserCreate):
     """Register a new user account (self-registration is restricted to operator or viewer)."""
@@ -199,6 +225,7 @@ def register(payload: UserCreate):
     record = {
         "id": user_id,
         "email": email,
+        "name": payload.name.strip() if payload.name else None,
         "password_hash": hash_password(payload.password),
         "role": payload.role,
     }
@@ -206,7 +233,7 @@ def register(payload: UserCreate):
     token = create_access_token(user_id, email, payload.role)
     return TokenResponse(
         access_token=token,
-        user=UserOut(id=user_id, email=email, role=payload.role),
+        user=UserOut(id=user_id, email=email, role=payload.role, name=record.get("name")),
     )
 
 
@@ -223,7 +250,7 @@ def login(payload: UserLogin):
     token = create_access_token(record["id"], record["email"], record["role"])
     return TokenResponse(
         access_token=token,
-        user=UserOut(id=record["id"], email=record["email"], role=record["role"]),
+        user=UserOut(id=record["id"], email=record["email"], role=record["role"], name=record.get("name")),
     )
 
 
@@ -231,3 +258,117 @@ def login(payload: UserLogin):
 def me(current_user: UserOut = Depends(get_current_user)):
     """Return the currently authenticated user."""
     return current_user
+
+
+def _verify_google_id_token(id_token: str) -> dict:
+    """Verify a Google OAuth 2.0 ID token using Google's tokeninfo endpoint."""
+    query = urllib.parse.urlencode({"id_token": id_token})
+    url = f"https://oauth2.googleapis.com/tokeninfo?{query}"
+    try:
+        with urllib.request.urlopen(url, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Failed to verify Google ID token",
+        ) from exc
+
+    if settings.google_client_id and data.get("aud") != settings.google_client_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google token audience mismatch",
+        )
+    if str(data.get("email_verified", "")).lower() != "true" or not data.get("email"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google account email is not verified",
+        )
+    return data
+
+
+def _verify_google_access_token(access_token: str) -> dict:
+    """Verify a Google OAuth 2.0 access token and fetch verified userinfo."""
+    if settings.google_client_id:
+        query = urllib.parse.urlencode({"access_token": access_token})
+        tokeninfo_url = f"https://oauth2.googleapis.com/tokeninfo?{query}"
+        try:
+            with urllib.request.urlopen(tokeninfo_url, timeout=8) as resp:
+                info = json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Failed to verify Google OAuth access token",
+            ) from exc
+        if info.get("aud") != settings.google_client_id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Google OAuth token audience mismatch",
+            )
+
+    req = urllib.request.Request(
+        "https://www.googleapis.com/oauth2/v3/userinfo",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            user_data = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Failed to fetch Google user profile",
+        ) from exc
+
+    if not user_data.get("email_verified", False) or not user_data.get("email"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google account email is not verified",
+        )
+    return user_data
+
+
+@auth_router.get("/google/config")
+def google_config():
+    """Expose whether Google OAuth 2.0 is configured and the public Client ID."""
+    return {
+        "enabled": bool(settings.google_client_id),
+        "client_id": settings.google_client_id,
+    }
+
+
+@auth_router.post("/google", response_model=TokenResponse)
+def google_auth(payload: GoogleAuthRequest):
+    """Authenticate or register a user via Google OAuth 2.0 (ID token, access token, or local dev mode)."""
+    if payload.credential:
+        token_info = _verify_google_id_token(payload.credential)
+        email = token_info["email"].strip().lower()
+    elif payload.access_token:
+        token_info = _verify_google_access_token(payload.access_token)
+        email = token_info["email"].strip().lower()
+    elif not settings.google_client_id and payload.email:
+        # Local development / demo mode when GOOGLE_CLIENT_ID is not configured
+        email = payload.email.strip().lower()
+        if "@" not in email:
+            raise HTTPException(status_code=400, detail="Invalid email address")
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Google OAuth 2.0 credential or access_token is required",
+        )
+
+    record = _users_by_email.get(email)
+    if not record:
+        assigned_role = Role.OPERATOR if payload.role == Role.ADMIN else payload.role
+        user_id = str(uuid.uuid4())
+        record = {
+            "id": user_id,
+            "email": email,
+            "password_hash": hash_password(uuid.uuid4().hex),
+            "role": assigned_role,
+        }
+        _users_by_email[email] = record
+
+    token = create_access_token(record["id"], record["email"], record["role"])
+    return TokenResponse(
+        access_token=token,
+        user=UserOut(id=record["id"], email=record["email"], role=record["role"]),
+    )

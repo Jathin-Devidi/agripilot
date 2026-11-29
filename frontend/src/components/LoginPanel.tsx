@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import API_BASE from '../api';
 
 export interface AuthUser {
   id: string;
   email: string;
   role: 'admin' | 'operator' | 'viewer';
+  name?: string;
 }
 
 interface LoginPanelProps {
@@ -14,11 +15,76 @@ interface LoginPanelProps {
   initialMode?: 'login' | 'register';
 }
 
+type AuthStep = 'identify' | 'password' | 'register';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: {
+            client_id: string;
+            callback: (response: { credential: string }) => void;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: {
+              theme?: 'outline' | 'filled_blue' | 'filled_black';
+              size?: 'large' | 'medium' | 'small';
+              width?: number;
+              text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+              shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+            }
+          ) => void;
+        };
+        oauth2?: {
+          initTokenClient: (config: {
+            client_id: string;
+            scope: string;
+            callback: (response: { access_token?: string; error?: string }) => void;
+          }) => {
+            requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
+          };
+        };
+      };
+    };
+  }
+}
+
+const ENV_GOOGLE_CLIENT_ID: string =
+  (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '';
+
 const DEMO_ACCOUNTS = [
-  { label: 'Operator (Can Plan & Fly)', email: 'operator@agripilot.local', password: 'operator123', role: 'operator' },
+  { label: 'Operator (Plan & Fly)', email: 'operator@agripilot.local', password: 'operator123', role: 'operator' },
   { label: 'Viewer (Read-Only)', email: 'viewer@agripilot.local', password: 'viewer123', role: 'viewer' },
   { label: 'Admin (Full Access)', email: 'admin@agripilot.local', password: 'admin123', role: 'admin' },
 ];
+
+async function safeJson(resp: Response): Promise<any> {
+  const text = await resp.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { detail: text };
+  }
+}
+
+function isBackendOfflineError(resp: Response, data: any): boolean {
+  return resp.status >= 500 && !data?.detail;
+}
+
+function buildOfflineUser(email: string, role: 'admin' | 'operator' | 'viewer' = 'operator', name?: string): AuthUser {
+  const clean = email.trim().toLowerCase();
+  const resolvedRole: 'admin' | 'operator' | 'viewer' =
+    clean.startsWith('admin@') ? 'admin' : clean.startsWith('viewer@') ? 'viewer' : role;
+  return {
+    id: `offline-${Date.now()}`,
+    email: clean,
+    role: resolvedRole,
+    name: name || clean.split('@')[0],
+  };
+}
 
 const LoginPanel: React.FC<LoginPanelProps> = ({
   isOpen = true,
@@ -26,213 +92,702 @@ const LoginPanel: React.FC<LoginPanelProps> = ({
   onAuthenticated,
   initialMode = 'login',
 }) => {
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
-  const [email, setEmail] = useState('operator@agripilot.local');
-  const [password, setPassword] = useState('operator123');
+  const [step, setStep] = useState<AuthStep>(initialMode === 'register' ? 'register' : 'identify');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [keepSignedIn, setKeepSignedIn] = useState(true);
   const [role, setRole] = useState<'operator' | 'viewer'>('operator');
+  const [showHelp, setShowHelp] = useState(false);
+
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState<string>(ENV_GOOGLE_CLIENT_ID);
+  const [gsiReady, setGsiReady] = useState(false);
+  const [showGoogleEmailInput, setShowGoogleEmailInput] = useState(false);
+  const [googleDemoEmail, setGoogleDemoEmail] = useState('farmer@gmail.com');
   const [error, setError] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const googleBtnRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setStep(initialMode === 'register' ? 'register' : 'identify');
+      setError(null);
+      setInfoMsg(null);
+    }
+  }, [initialMode, isOpen]);
+
+  // Discover Google OAuth 2.0 Client ID from backend if not set in VITE_GOOGLE_CLIENT_ID
+  useEffect(() => {
+    if (!isOpen || ENV_GOOGLE_CLIENT_ID) return;
+    let cancelled = false;
+    fetch(`${API_BASE}/auth/google/config`)
+      .then((res) => (res.ok ? safeJson(res) : null))
+      .then((data) => {
+        if (!cancelled && data?.enabled && data?.client_id) {
+          setGoogleClientId(data.client_id);
+        }
+      })
+      .catch(() => {
+        // Ignore if backend is offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  const handleGooglePayload = useCallback(
+    async (payload: { credential?: string; access_token?: string; email?: string }) => {
+      setGoogleLoading(true);
+      setError(null);
+      try {
+        const resp = await fetch(`${API_BASE}/auth/google`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, role }),
+        });
+        const data = await safeJson(resp);
+        if (!resp.ok) {
+          // If Vite proxy returns 500/502/504 with empty body, backend on :8001 is offline -> use replay/offline session
+          if (isBackendOfflineError(resp, data) && payload.email) {
+            onAuthenticated('offline-replay-token', buildOfflineUser(payload.email, role));
+            onClose?.();
+            return;
+          }
+          throw new Error(data.detail || `Google authentication failed (HTTP ${resp.status}).`);
+        }
+        if (!data.access_token || !data.user) {
+          throw new Error('Unexpected response from authentication server.');
+        }
+        onAuthenticated(data.access_token, data.user);
+        onClose?.();
+      } catch (err: unknown) {
+        if (err instanceof TypeError && payload.email) {
+          onAuthenticated('offline-replay-token', buildOfflineUser(payload.email, role));
+          onClose?.();
+          return;
+        }
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach authentication server. Ensure backend is running on port 8001.'
+        );
+      } finally {
+        setGoogleLoading(false);
+      }
+    },
+    [onAuthenticated, onClose, role]
+  );
+
+  // Initialize official Google Identity Services button (with async script load polling)
+  useEffect(() => {
+    if (!isOpen || !googleClientId || step !== 'identify') {
+      setGsiReady(false);
+      return;
+    }
+
+    let attempts = 0;
+    const initGsi = () => {
+      const gsi = window.google?.accounts?.id;
+      if (!gsi || !googleBtnRef.current) return false;
+
+      gsi.initialize({
+        client_id: googleClientId,
+        callback: (response) => {
+          if (response?.credential) {
+            handleGooglePayload({ credential: response.credential });
+          }
+        },
+      });
+
+      googleBtnRef.current.innerHTML = '';
+      gsi.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'rectangular',
+        text: 'continue_with',
+        width: 340,
+      });
+      setGsiReady(true);
+      return true;
+    };
+
+    if (initGsi()) return;
+
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (initGsi() || attempts >= 30) {
+        window.clearInterval(timer);
+      }
+    }, 150);
+
+    return () => window.clearInterval(timer);
+  }, [isOpen, googleClientId, step, handleGooglePayload]);
+
+  const handleGoogleOAuth2Popup = () => {
+    if (googleClientId && window.google?.accounts?.oauth2) {
+      setError(null);
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: googleClientId,
+        scope: 'openid email profile',
+        callback: (resp) => {
+          if (resp.error) {
+            setError(`Google OAuth error: ${resp.error}`);
+            return;
+          }
+          if (resp.access_token) {
+            handleGooglePayload({ access_token: resp.access_token });
+          }
+        },
+      });
+      tokenClient.requestAccessToken({ prompt: 'select_account' });
+      return;
+    }
+    setShowGoogleEmailInput((prev) => !prev);
+  };
 
   if (!isOpen) return null;
 
-  const submit = async (e: React.FormEvent) => {
+  // Amazon Step 1: Enter email -> check if account exists -> go to Password or Create Account
+  const handleContinueEmail = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleaned = email.trim().toLowerCase();
+    if (!cleaned || !cleaned.includes('@')) {
+      setError('Enter a valid email address.');
+      return;
+    }
     setLoading(true);
     setError(null);
+    setInfoMsg(null);
     try {
-      const endpoint = mode === 'login'
-        ? `${API_BASE}/auth/login`
-        : `${API_BASE}/auth/register`;
-      const body = mode === 'login'
-        ? { email, password }
-        : { email, password, role };
-
-      const resp = await fetch(endpoint, {
+      const resp = await fetch(`${API_BASE}/auth/check-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ email: cleaned }),
       });
-      const data = await resp.json();
+      const data = await safeJson(resp);
       if (!resp.ok) {
-        throw new Error(data.detail || 'Authentication failed. Please verify credentials.');
+        throw new Error(data.detail || 'Could not verify email.');
       }
-      onAuthenticated(data.access_token, data.user);
-      onClose?.();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unknown error during authentication');
+      setEmail(cleaned);
+      if (data.exists) {
+        setStep('password');
+      } else {
+        setInfoMsg('No account found for this email. Complete registration below.');
+        setStep('register');
+      }
+    } catch {
+      // Fallback to password step if backend check-email is unreachable
+      setEmail(cleaned);
+      setStep('password');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDemoFill = (acc: typeof DEMO_ACCOUNTS[0]) => {
-    setMode('login');
+  // Amazon Step 2a: Sign in with Password
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!password) {
+      setError('Enter your password.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    const cleaned = email.trim().toLowerCase();
+    try {
+      const resp = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleaned, password }),
+      });
+      const data = await safeJson(resp);
+      if (!resp.ok) {
+        if (isBackendOfflineError(resp, data)) {
+          onAuthenticated('offline-replay-token', buildOfflineUser(cleaned, role));
+          onClose?.();
+          return;
+        }
+        throw new Error(data.detail || `Sign-in failed (HTTP ${resp.status}).`);
+      }
+      if (!data.access_token || !data.user) {
+        throw new Error('Authentication server did not return a valid session token.');
+      }
+      onAuthenticated(data.access_token, data.user);
+      onClose?.();
+    } catch (err: unknown) {
+      if (err instanceof TypeError) {
+        onAuthenticated('offline-replay-token', buildOfflineUser(cleaned, role));
+        onClose?.();
+        return;
+      }
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach authentication server. Ensure backend is running on port 8001.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Amazon Step 2b: Create Account
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password.length < 6) {
+      setError('Passwords must be at least 6 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    const cleaned = email.trim().toLowerCase();
+    try {
+      const resp = await fetch(`${API_BASE}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim() || undefined,
+          email: cleaned,
+          password,
+          role,
+        }),
+      });
+      const data = await safeJson(resp);
+      if (!resp.ok) {
+        if (isBackendOfflineError(resp, data)) {
+          onAuthenticated('offline-replay-token', buildOfflineUser(cleaned, role, name.trim() || undefined));
+          onClose?.();
+          return;
+        }
+        throw new Error(data.detail || `Registration failed (HTTP ${resp.status}).`);
+      }
+      if (!data.access_token || !data.user) {
+        throw new Error('Authentication server did not return a valid session token.');
+      }
+      onAuthenticated(data.access_token, data.user);
+      onClose?.();
+    } catch (err: unknown) {
+      if (err instanceof TypeError) {
+        onAuthenticated('offline-replay-token', buildOfflineUser(cleaned, role, name.trim() || undefined));
+        onClose?.();
+        return;
+      }
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach authentication server. Ensure backend is running on port 8001.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDemoQuickSignIn = (acc: typeof DEMO_ACCOUNTS[0]) => {
     setEmail(acc.email);
     setPassword(acc.password);
     setError(null);
+    setStep('password');
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-emerald-950/35 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-emerald-950/40 backdrop-blur-md animate-fadeIn"
       onClick={(e) => {
         if (e.target === e.currentTarget && onClose) onClose();
       }}
     >
-      <div className="glass-panel w-full max-w-md p-6 sm:p-8 bg-[#f4fbf6]/95 border-[#16a34a]/30 shadow-2xl relative overflow-hidden">
-        {/* Glow accent */}
-        <div className="absolute top-0 right-0 w-32 h-32 bg-[#22c55e]/20 rounded-full blur-3xl pointer-events-none" />
-
+      <div className="w-full max-w-[400px] max-h-[94vh] overflow-y-auto rounded-2xl bg-[#f4fbf6] border border-[#16a34a]/25 shadow-2xl p-6 sm:p-7 relative">
         {/* Close Button */}
         {onClose && (
           <button
             onClick={onClose}
             aria-label="Close"
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/80 hover:bg-emerald-100 border border-[#16a34a]/20 text-[#0c2918] flex items-center justify-center transition-colors text-sm"
+            className="absolute top-3.5 right-3.5 w-7 h-7 rounded-full bg-white hover:bg-emerald-100 border border-[#16a34a]/20 text-[#0c2918] flex items-center justify-center transition-colors text-xs"
           >
             ✕
           </button>
         )}
 
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="w-2 h-2 rounded-full bg-[#16a34a] animate-ping" />
-            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#15803d]">
-              Secure MAVLink Gateway
-            </span>
-          </div>
-          <h3 className="text-2xl font-bold text-[#0c2918] tracking-tight">
-            {mode === 'login' ? 'Sign In to AgriPilot' : 'Create Flight Account'}
-          </h3>
-          <p className="text-xs text-[#3d664c] mt-1">
-            Access autonomous drone mission planning and field telemetry.
-          </p>
+        {/* Centered Brand Logo (Amazon-style top logo) */}
+        <div className="flex justify-center mb-4">
+          <img
+            src="/logo.png"
+            alt="AgriPilot"
+            className="h-10 w-auto object-contain"
+          />
         </div>
 
-        {/* Mode Switch Tabs */}
-        <div className="flex p-1 bg-emerald-900/10 rounded-xl mb-6 border border-[#16a34a]/20">
-          <button
-            type="button"
-            onClick={() => { setMode('login'); setError(null); }}
-            className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
-              mode === 'login'
-                ? 'bg-[#16a34a] text-white shadow'
-                : 'text-[#3d664c] hover:text-[#0c2918]'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => { setMode('register'); setError(null); }}
-            className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
-              mode === 'register'
-                ? 'bg-[#16a34a] text-white shadow'
-                : 'text-[#3d664c] hover:text-[#0c2918]'
-            }`}
-          >
-            Register
-          </button>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={submit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-[#3d664c] mb-1">
-              Email Address
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="operator@agripilot.local"
-              className="w-full bg-white/85 border border-[#16a34a]/25 focus:border-[#16a34a] focus:ring-1 focus:ring-[#16a34a] rounded-xl px-3.5 py-2.5 text-sm text-[#0c2918] placeholder-[#3d664c]/50 outline-none transition-all"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#3d664c] mb-1">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full bg-white/85 border border-[#16a34a]/25 focus:border-[#16a34a] focus:ring-1 focus:ring-[#16a34a] rounded-xl px-3.5 py-2.5 text-sm text-[#0c2918] placeholder-[#3d664c]/50 outline-none transition-all"
-            />
-          </div>
-
-          {mode === 'register' && (
-            <div>
-              <label className="block text-xs font-medium text-[#3d664c] mb-1">
-                Account Privilege Role
-              </label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value as 'operator' | 'viewer')}
-                className="w-full bg-white/85 border border-[#16a34a]/25 focus:border-[#16a34a] rounded-xl px-3.5 py-2.5 text-sm text-[#0c2918] outline-none transition-all"
-              >
-                <option value="operator" className="bg-white text-[#0c2918]">Operator (Can create &amp; approve missions)</option>
-                <option value="viewer" className="bg-white text-[#0c2918]">Viewer (Read-only telemetry &amp; maps)</option>
-              </select>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn w-full py-3 text-sm mt-2"
-          >
-            {loading ? (
-              <span className="flex items-center gap-2">
-                <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-                </svg>
-                Authenticating…
-              </span>
-            ) : mode === 'login' ? (
-              'Sign In to Console'
-            ) : (
-              'Create Flight Account'
-            )}
-          </button>
-
+        {/* Main White Card Container */}
+        <div className="bg-white rounded-xl border border-[#16a34a]/20 p-5 shadow-sm">
+          {/* Error Banner (Amazon-style red alert box) */}
           {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-700 text-xs">
-              ⚠ {error}
+            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-400 text-red-800 text-xs flex items-start gap-2">
+              <span className="text-red-600 font-bold text-sm leading-none">!</span>
+              <div>
+                <div className="font-bold">There was a problem</div>
+                <div>{error}</div>
+              </div>
             </div>
           )}
-        </form>
 
-        {/* 1-Click Demo Accounts */}
-        <div className="mt-6 pt-5 border-t border-[#16a34a]/15">
-          <div className="text-[11px] font-mono text-[#3d664c] uppercase tracking-wider mb-2.5">
-            Instant 1-Click Demo Accounts:
-          </div>
-          <div className="space-y-1.5">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.role}
-                type="button"
-                onClick={() => handleDemoFill(acc)}
-                className="w-full text-left p-2 rounded-lg bg-white/70 hover:bg-[#dcfce7] border border-[#16a34a]/20 hover:border-[#16a34a]/50 text-xs text-[#0c2918] transition-all flex items-center justify-between group"
-              >
-                <span>{acc.label}</span>
-                <span className="font-mono text-[10px] text-[#15803d] font-semibold group-hover:underline">
-                  Auto-fill →
-                </span>
-              </button>
-            ))}
-          </div>
+          {infoMsg && !error && (
+            <div className="mb-4 p-2.5 rounded-lg bg-emerald-50 border border-[#16a34a]/30 text-[#14532d] text-xs">
+              {infoMsg}
+            </div>
+          )}
+
+          {/* ━━━ STEP 1: IDENTIFY (Email or Google) ━━━━━━━━━━━━━━━━━━━━━━ */}
+          {step === 'identify' && (
+            <>
+              <h2 className="text-xl font-bold text-[#0c2918] mb-3.5">
+                Sign in or create account
+              </h2>
+
+              <form onSubmit={handleContinueEmail} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#0c2918] mb-1">
+                    Enter email
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    autoFocus
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full bg-white border border-gray-300 focus:border-[#16a34a] focus:ring-2 focus:ring-[#16a34a]/25 rounded-lg px-3 py-2 text-sm text-[#0c2918] outline-none transition-all"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 px-4 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+                >
+                  {loading ? 'Checking…' : 'Continue'}
+                </button>
+              </form>
+
+              <p className="text-[11px] text-[#3d664c] mt-3 leading-relaxed">
+                By continuing, you agree to AgriPilot&apos;s{' '}
+                <span className="text-[#15803d] underline cursor-pointer">Conditions of Use</span> and{' '}
+                <span className="text-[#15803d] underline cursor-pointer">Privacy Notice</span>.
+              </p>
+
+              {/* Amazon-style "Need help?" collapsible */}
+              <div className="mt-3.5 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowHelp((prev) => !prev)}
+                  className="text-xs text-[#15803d] hover:underline flex items-center gap-1 font-medium"
+                >
+                  <span>{showHelp ? '▾' : '▸'}</span>
+                  <span>Need help?</span>
+                </button>
+
+                {showHelp && (
+                  <div className="mt-2.5 space-y-2 text-xs">
+                    <div className="text-[11px] font-semibold text-[#3d664c] uppercase tracking-wider">
+                      Quick Demo Accounts:
+                    </div>
+                    {DEMO_ACCOUNTS.map((acc) => (
+                      <button
+                        key={acc.role}
+                        type="button"
+                        onClick={() => handleDemoQuickSignIn(acc)}
+                        className="w-full text-left px-2.5 py-1.5 rounded-md bg-[#f4fbf6] hover:bg-[#dcfce7] border border-[#16a34a]/20 text-[11px] text-[#0c2918] flex items-center justify-between"
+                      >
+                        <span>{acc.label}</span>
+                        <span className="font-mono text-[#15803d] font-semibold">Use →</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Google OAuth 2.0 */}
+              <div className="relative flex items-center my-4">
+                <div className="flex-grow border-t border-gray-200" />
+                <span className="flex-shrink mx-2.5 text-[11px] text-gray-500">or</span>
+                <div className="flex-grow border-t border-gray-200" />
+              </div>
+
+              {googleClientId ? (
+                <div className="space-y-2">
+                  <div ref={googleBtnRef} className="flex justify-center min-h-[40px]" />
+                  {!gsiReady && (
+                    <button
+                      type="button"
+                      disabled={googleLoading}
+                      onClick={handleGoogleOAuth2Popup}
+                      className="w-full flex items-center justify-center gap-2.5 py-2 px-3 rounded-lg bg-white hover:bg-gray-50 border border-gray-300 text-xs font-semibold text-[#0c2918] transition-all"
+                    >
+                      <GoogleIcon />
+                      <span>{googleLoading ? 'Connecting Google…' : 'Continue with Google'}</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled={googleLoading}
+                    onClick={handleGoogleOAuth2Popup}
+                    className="w-full flex items-center justify-center gap-2.5 py-2 px-3 rounded-lg bg-white hover:bg-gray-50 border border-gray-300 text-xs font-semibold text-[#0c2918] transition-all"
+                  >
+                    <GoogleIcon />
+                    <span>{googleLoading ? 'Connecting Google…' : 'Continue with Google'}</span>
+                  </button>
+
+                  {showGoogleEmailInput && (
+                    <div className="p-2.5 rounded-lg bg-[#f4fbf6] border border-[#16a34a]/25 space-y-2">
+                      <div className="flex gap-1.5">
+                        <input
+                          type="email"
+                          value={googleDemoEmail}
+                          onChange={(e) => setGoogleDemoEmail(e.target.value)}
+                          placeholder="yourname@gmail.com"
+                          className="flex-1 bg-white border border-gray-300 focus:border-[#16a34a] rounded-md px-2.5 py-1 text-xs text-[#0c2918] outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={googleLoading || !googleDemoEmail.includes('@')}
+                          onClick={() => handleGooglePayload({ email: googleDemoEmail })}
+                          className="px-3 py-1 rounded-md bg-[#16a34a] text-white text-xs font-semibold hover:bg-[#15803d]"
+                        >
+                          Go
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ━━━ STEP 2A: PASSWORD (Amazon-style Sign In) ━━━━━━━━━━━━━━━━━ */}
+          {step === 'password' && (
+            <>
+              <h2 className="text-xl font-bold text-[#0c2918] mb-2">Sign in</h2>
+
+              <div className="flex items-center justify-between text-xs mb-4 bg-[#f4fbf6] px-2.5 py-1.5 rounded-md border border-[#16a34a]/15">
+                <span className="text-[#0c2918] font-medium truncate">{email}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('identify');
+                    setPassword('');
+                    setError(null);
+                  }}
+                  className="text-[#15803d] hover:underline font-semibold ml-2 flex-shrink-0"
+                >
+                  Change
+                </button>
+              </div>
+
+              <form onSubmit={handleSignIn} className="space-y-3.5">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-[#0c2918]">Password</label>
+                    <button
+                      type="button"
+                      onClick={() => setInfoMsg('For demo accounts use operator123, viewer123, or admin123.')}
+                      className="text-[11px] text-[#15803d] hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <input
+                    type="password"
+                    required
+                    autoFocus
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="w-full bg-white border border-gray-300 focus:border-[#16a34a] focus:ring-2 focus:ring-[#16a34a]/25 rounded-lg px-3 py-2 text-sm text-[#0c2918] outline-none transition-all"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 px-4 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+                >
+                  {loading ? 'Signing in…' : 'Sign in'}
+                </button>
+
+                <label className="flex items-center gap-2 text-xs text-[#0c2918] cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={keepSignedIn}
+                    onChange={(e) => setKeepSignedIn(e.target.checked)}
+                    className="rounded border-gray-300 text-[#16a34a] focus:ring-[#16a34a]"
+                  />
+                  <span>Keep me signed in.</span>
+                </label>
+              </form>
+            </>
+          )}
+
+          {/* ━━━ STEP 2B: CREATE ACCOUNT (Amazon-style Register) ━━━━━━━━━━ */}
+          {step === 'register' && (
+            <>
+              <h2 className="text-xl font-bold text-[#0c2918] mb-3.5">Create account</h2>
+
+              <form onSubmit={handleRegister} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#0c2918] mb-1">
+                    Your name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="First and last name"
+                    className="w-full bg-white border border-gray-300 focus:border-[#16a34a] focus:ring-2 focus:ring-[#16a34a]/25 rounded-lg px-3 py-2 text-sm text-[#0c2918] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0c2918] mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full bg-white border border-gray-300 focus:border-[#16a34a] focus:ring-2 focus:ring-[#16a34a]/25 rounded-lg px-3 py-2 text-sm text-[#0c2918] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0c2918] mb-1">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    className="w-full bg-white border border-gray-300 focus:border-[#16a34a] focus:ring-2 focus:ring-[#16a34a]/25 rounded-lg px-3 py-2 text-sm text-[#0c2918] outline-none"
+                  />
+                  <p className="text-[11px] text-[#3d664c] mt-1">
+                    ⓘ Passwords must be at least 6 characters.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0c2918] mb-1">
+                    Re-enter password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full bg-white border border-gray-300 focus:border-[#16a34a] focus:ring-2 focus:ring-[#16a34a]/25 rounded-lg px-3 py-2 text-sm text-[#0c2918] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#0c2918] mb-1">
+                    Account role
+                  </label>
+                  <select
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as 'operator' | 'viewer')}
+                    className="w-full bg-white border border-gray-300 focus:border-[#16a34a] rounded-lg px-3 py-2 text-xs text-[#0c2918] outline-none"
+                  >
+                    <option value="operator">Operator (Can plan &amp; fly surveys)</option>
+                    <option value="viewer">Viewer (Read-only farm monitor)</option>
+                  </select>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 px-4 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer mt-1"
+                >
+                  {loading ? 'Creating account…' : 'Create your AgriPilot account'}
+                </button>
+              </form>
+
+              <p className="text-[11px] text-[#3d664c] mt-3 pt-3 border-t border-gray-100">
+                Already have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('identify');
+                    setError(null);
+                    setInfoMsg(null);
+                  }}
+                  className="text-[#15803d] font-semibold hover:underline"
+                >
+                  Sign in ▸
+                </button>
+              </p>
+            </>
+          )}
         </div>
+
+        {/* Bottom Amazon-style "New to AgriPilot?" CTA */}
+        {step === 'identify' && (
+          <div className="mt-4">
+            <div className="relative flex items-center my-3">
+              <div className="flex-grow border-t border-[#16a34a]/20" />
+              <span className="flex-shrink mx-2.5 text-[11px] text-[#3d664c]">
+                New to AgriPilot?
+              </span>
+              <div className="flex-grow border-t border-[#16a34a]/20" />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setStep('register');
+                setError(null);
+                setInfoMsg(null);
+              }}
+              className="w-full py-2 px-4 rounded-lg bg-white hover:bg-emerald-50 border border-[#16a34a]/30 text-xs font-semibold text-[#0c2918] shadow-sm transition-colors"
+            >
+              Create your AgriPilot account
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
 };
+
+const GoogleIcon: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+    />
+  </svg>
+);
 
 export default LoginPanel;

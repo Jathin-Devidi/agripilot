@@ -3,6 +3,7 @@ import HeroSection from './components/HeroSection';
 import AgentsSection from './components/AgentsSection';
 import GallerySection from './components/GallerySection';
 import ConsolePage from './components/ConsolePage';
+import DashboardPage from './components/DashboardPage';
 import TestimonialsSection from './components/TestimonialsSection';
 import FaqSection from './components/FaqSection';
 import ContactSection from './components/ContactSection';
@@ -20,11 +21,12 @@ function App() {
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
-  // Page Routing: 'landing' | 'console'
-  const [currentPage, setCurrentPage] = useState<'landing' | 'console'>(() => {
+  // Page Routing: 'landing' | 'console' | 'dashboard'
+  const [currentPage, setCurrentPage] = useState<'landing' | 'console' | 'dashboard'>(() => {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash.toLowerCase();
       const path = window.location.pathname.toLowerCase();
+      if (hash.includes('dashboard') || path === '/dashboard') return 'dashboard';
       if (hash.includes('console') || path === '/console') return 'console';
     }
     return 'landing';
@@ -34,7 +36,9 @@ function App() {
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.toLowerCase();
-      if (hash.includes('console')) {
+      if (hash.includes('dashboard')) {
+        setCurrentPage('dashboard');
+      } else if (hash.includes('console')) {
         setCurrentPage('console');
       } else {
         setCurrentPage('landing');
@@ -45,12 +49,18 @@ function App() {
     return () => window.removeEventListener('hashchange', handleHash);
   }, []);
 
-  const navigateTo = (page: 'landing' | 'console', prompt?: string) => {
+  const navigateTo = (page: 'landing' | 'console' | 'dashboard', prompt?: string) => {
     if (prompt) {
       setInitialPrompt(prompt);
     }
     setCurrentPage(page);
-    window.location.hash = page === 'console' ? '#console' : '#top';
+    if (page === 'console') {
+      window.location.hash = '#console';
+    } else if (page === 'dashboard') {
+      window.location.hash = '#dashboard';
+    } else {
+      window.location.hash = '#top';
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -60,6 +70,8 @@ function App() {
     setToken(newToken);
     setUser(newUser);
     setAuthModalOpen(false);
+    // Auto-redirect to dashboard after sign-in
+    navigateTo('dashboard');
   };
 
   const handleLogout = () => {
@@ -67,6 +79,7 @@ function App() {
     localStorage.removeItem('agripilot_user');
     setToken(null);
     setUser(null);
+    navigateTo('landing');
   };
 
   const handleOpenAuth = (mode: 'login' | 'register' = 'login') => {
@@ -80,7 +93,18 @@ function App() {
 
   return (
     <div className="relative min-h-screen text-[#0c2918] selection:bg-[#22c55e] selection:text-white">
-      {currentPage === 'console' ? (
+      {currentPage === 'dashboard' && token && user ? (
+        /* ── FULL DASHBOARD PAGE (AFTER LOGIN) ──────────────────────── */
+        <DashboardPage
+          token={token}
+          user={user}
+          onLogout={handleLogout}
+          onOpenAuth={handleOpenAuth}
+          onBackToHome={() => navigateTo('landing')}
+          onNavigateConsole={(prompt) => navigateTo('console', prompt)}
+          initialPrompt={initialPrompt}
+        />
+      ) : currentPage === 'console' ? (
         /* ── DEDICATED SEPARATE MISSION CONTROL CONSOLE PAGE ─────────── */
         <ConsolePage
           token={token}
@@ -88,10 +112,11 @@ function App() {
           onLogout={handleLogout}
           onOpenAuth={handleOpenAuth}
           onBackToHome={() => navigateTo('landing')}
+          onNavigateDashboard={() => navigateTo('dashboard')}
           initialPrompt={initialPrompt}
         />
       ) : (
-        /* ── CLEAN GLASSMORPHIC LANDING PAGE (CONSOLE REMOVED) ────────── */
+        /* ── CLEAN GLASSMORPHIC LANDING PAGE ──────────────────────────── */
         <>
           {/* 1. Floating Nav & Photorealistic Drone Scanning Hero */}
           <HeroSection
@@ -101,6 +126,7 @@ function App() {
             onOpenAuth={handleOpenAuth}
             onSelectPrompt={handleSelectPrompt}
             onNavigateConsole={(prompt) => navigateTo('console', prompt)}
+            onNavigateDashboard={() => navigateTo('dashboard')}
           />
 
           {/* 2. 5-Agent Coordinated Intelligence Section */}

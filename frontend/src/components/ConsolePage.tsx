@@ -9,6 +9,7 @@ interface ConsolePageProps {
   onLogout: () => void;
   onOpenAuth: (mode: 'login' | 'register') => void;
   onBackToHome: () => void;
+  onNavigateDashboard?: () => void;
   initialPrompt?: string;
 }
 
@@ -18,6 +19,7 @@ const ConsolePage: React.FC<ConsolePageProps> = ({
   onLogout,
   onOpenAuth,
   onBackToHome,
+  onNavigateDashboard,
   initialPrompt,
 }) => {
   return (
@@ -41,6 +43,17 @@ const ConsolePage: React.FC<ConsolePageProps> = ({
               </svg>
               <span>Back to Home</span>
             </button>
+
+            {onNavigateDashboard && (
+              <button
+                onClick={onNavigateDashboard}
+                className="glass-pill text-xs py-1.5 px-3.5 hover:border-[#16a34a]/60 hover:text-[#0c2918] transition-all cursor-pointer font-medium flex items-center gap-2"
+                title="Go to Dashboard"
+              >
+                <span>📊</span>
+                <span>Dashboard</span>
+              </button>
+            )}
 
             <div className="h-5 w-px bg-[#16a34a]/20 hidden sm:block" />
 

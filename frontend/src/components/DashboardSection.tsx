@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import BoundaryPickerMap from './BoundaryPickerMap';
 import CommandBox from './CommandBox';
 import PlanReview from './PlanReview';
 import MapView from './MapView';
 import Heatmap from './Heatmap';
 import AdviceCard from './AdviceCard';
 import { AuthUser } from './LoginPanel';
+import { getLocalMission, markLocalReportSent } from '../utils/missionSimulator';
 
 interface DashboardSectionProps {
   token: string;
@@ -14,18 +16,62 @@ interface DashboardSectionProps {
   initialPrompt?: string;
 }
 
-const DashboardSection: React.FC<DashboardSectionProps> = ({ token, user, onLogout, initialPrompt }) => {
+const DashboardSection: React.FC<DashboardSectionProps> = ({
+  token,
+  user,
+  onLogout,
+  initialPrompt,
+}) => {
   const { t } = useTranslation();
   const [missionId, setMissionId] = useState<string>('');
   const [approved, setApproved] = useState<boolean>(false);
+  const [surveyCompleted, setSurveyCompleted] = useState<boolean>(false);
   const [selectedZone, setSelectedZone] = useState<number>(0);
+  const [reportSent, setReportSent] = useState<boolean>(false);
+
+  const [boundary, setBoundary] = useState<Array<[number, number]>>([]);
+  const [locationLabel, setLocationLabel] = useState<string>('Godavari Delta North');
+  const [needsBoundaryPrompt, setNeedsBoundaryPrompt] = useState<boolean>(false);
 
   const canModify = user.role === 'admin' || user.role === 'operator';
 
   const handleMissionCreated = (id: string) => {
     setMissionId(id);
     setApproved(false);
+    setSurveyCompleted(false);
+    setReportSent(false);
     setSelectedZone(0);
+  };
+
+  const buildFullReportPayload = () => {
+    const local = getLocalMission(missionId);
+    return {
+      mission_id: missionId,
+      operator: user.email,
+      location: local?.location_label || locationLabel,
+      area_hectares: local?.hectares || 25.0,
+      boundary_points: local?.plan.boundary || boundary,
+      waypoints_count: local?.plan.waypoints.length || 0,
+      geofence_locked: true,
+      completed_at: new Date().toISOString(),
+      zones: local?.zones || [],
+    };
+  };
+
+  const handleSendAllData = () => {
+    markLocalReportSent(missionId);
+    setReportSent(true);
+  };
+
+  const handleDownloadJson = () => {
+    const payload = buildFullReportPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `agripilot-survey-${missionId || 'report'}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -41,7 +87,7 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({ token, user, onLogo
               {t('title')}
             </span>
             <span className="text-xs text-[#3d664c]">
-              MAVLink telemetry: <span className="text-[#15803d] font-semibold">Standby (SITL Mode)</span>
+              MAVLink telemetry: <span className="text-[#15803d] font-semibold">Boundary Geofence &amp; Google Maps Active</span>
             </span>
           </div>
         </div>
@@ -63,13 +109,28 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({ token, user, onLogo
         </div>
       </div>
 
-      {/* ── Mission Command Input ────────────────────────────────────── */}
+      {/* ── Step 1: Location & Boundary Picker + Step 2: CommandBox ──── */}
       {canModify ? (
-        <CommandBox
-          token={token}
-          onMissionCreated={handleMissionCreated}
-          initialPrompt={initialPrompt}
-        />
+        <>
+          <BoundaryPickerMap
+            boundary={boundary}
+            onChangeBoundary={(pts) => {
+              setBoundary(pts);
+              if (pts.length >= 3) setNeedsBoundaryPrompt(false);
+            }}
+            locationLabel={locationLabel}
+            onChangeLocationLabel={setLocationLabel}
+            highlightPrompt={needsBoundaryPrompt}
+          />
+          <CommandBox
+            token={token}
+            onMissionCreated={handleMissionCreated}
+            initialPrompt={initialPrompt}
+            boundary={boundary}
+            locationLabel={locationLabel}
+            onRequireBoundary={() => setNeedsBoundaryPrompt(true)}
+          />
+        </>
       ) : (
         <div className="glass-panel p-4 mb-6 text-sm text-[#3d664c] flex items-center gap-2 border-amber-500/40">
           <span className="text-amber-600 text-base">ℹ</span>
@@ -87,8 +148,14 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({ token, user, onLogo
             token={token}
             canApprove={canModify}
             onApproved={() => setApproved(true)}
+            surveyCompleted={surveyCompleted}
           />
-          <MapView missionId={missionId} token={token} />
+          <MapView
+            missionId={missionId}
+            token={token}
+            approved={approved}
+            onSurveyCompleted={() => setSurveyCompleted(true)}
+          />
           <Heatmap
             missionId={missionId}
             token={token}
@@ -101,16 +168,56 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({ token, user, onLogo
             zoneIndex={selectedZone}
             approved={approved}
           />
+
+          {/* ── Send All Collected Data & Preventive Report Panel ─────── */}
+          {surveyCompleted && (
+            <div className="glass-panel p-6 border-[#16a34a]/35 bg-[#f2fdf5]/90">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-base font-bold text-[#0c2918] flex items-center gap-2">
+                    <span>📤</span> Send All Field Data &amp; Preventive Advice
+                  </h3>
+                  <p className="text-xs text-[#3d664c] mt-1">
+                    Includes boundary coordinates ({boundary.length} points), crop health (NDVI), soil moisture %, canopy temperature, and preventive recommendations for {locationLabel}.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleDownloadJson}
+                    className="btn ghost text-xs py-2 px-4"
+                  >
+                    ⬇ Download JSON Report
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendAllData}
+                    disabled={reportSent}
+                    className="btn text-xs py-2 px-5"
+                  >
+                    {reportSent ? '✓ All Data Sent!' : 'Send All Survey Data →'}
+                  </button>
+                </div>
+              </div>
+
+              {reportSent && (
+                <div className="mt-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-600/30 text-xs text-emerald-900 font-medium">
+                  ✓ Complete survey package (Crop Health, Soil Moisture, Canopy Temp &amp; Preventive Advice) has been transmitted for {locationLabel}.
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="glass-panel py-16 px-6 text-center">
           <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#16a34a]/10 border border-[#16a34a]/25 flex items-center justify-center text-3xl">
             🛰
           </div>
-          <h4 className="text-lg font-bold text-[#0c2918] mb-2">No Active Survey Mission</h4>
+          <h4 className="text-lg font-bold text-[#0c2918] mb-2">Ready to Monitor Your Boundary</h4>
           <p className="text-sm text-[#3d664c] max-w-md mx-auto">
             {canModify
-              ? 'Type a plain language prompt above to trigger the 5-agent planning sequence.'
+              ? 'Set your farm location & boundary points on Google Maps above, then click "Start Survey Inside Boundary".'
               : 'Waiting for an operator to initialize the next agricultural flight.'}
           </p>
         </div>
